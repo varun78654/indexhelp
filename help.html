@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Help Signal & SMS</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #fffbe6;
+      text-align: center;
+      padding-top: 50px;
+      color: #333;
+    }
+    #signal-container {
+      margin: 20px auto;
+      width: 200px;
+      height: 200px;
+      position: relative;
+    }
+    .signal-dot {
+      width: 20px;
+      height: 20px;
+      background: #ff4c4c;
+      border-radius: 50%;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      animation: pulse 1s ease-out infinite;
+    }
+    @keyframes pulse {
+      0% { transform: translate(-50%, -50%) scale(0.6); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(2.5); opacity: 0; }
+    }
+    .info, .joke {
+      margin-top: 20px;
+    }
+    .joke {
+      font-style: italic;
+      color: #555;
+      font-size: 18px;
+    }
+  </style>
+</head>
+<body>
+  <h2>🚨 Sending Help Signals...</h2>
+  <div id="signal-container"></div>
+  <div class="info" id="status">Initializing…</div>
+  <div class="info" id="location">Waiting for location…</div>
+  <div class="joke" id="joke">Loading joke…</div>
+
+  <script>
+    // Animation
+    const signalContainer = document.getElementById('signal-container');
+    for (let i = 0; i < 4; i++) {
+      const d = document.createElement('div');
+      d.className = 'signal-dot';
+      d.style.animationDelay = `${i * 0.3}s`;
+      signalContainer.appendChild(d);
+    }
+
+    const statusEl = document.getElementById('status');
+    const locEl = document.getElementById('location');
+    const jokeEl = document.getElementById('joke');
+    const steps = [
+      "Searching for nearby phones…",
+      "Accessing GPS location…",
+      "Location found — sending coordinates…",
+      "Fetching a joke to lighten the mood!"
+    ];
+    let step = 0;
+
+    function nextStep() {
+      if (step < steps.length) {
+        statusEl.textContent = steps[step];
+        step++;
+        setTimeout(nextStep, 2000);
+      } else {
+        getLocationAndSendSMS();
+        fetchJoke();
+      }
+    }
+    nextStep();
+
+    // Get Location + Send SMS
+    function getLocationAndSendSMS() {
+      if (!navigator.geolocation) {
+        locEl.textContent = "Geolocation not supported.";
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const { latitude, longitude } = pos.coords;
+          const location = `Lat: ${latitude.toFixed(4)}, Lon: ${longitude.toFixed(4)}`;
+          locEl.textContent = `📍 ${location}`;
+
+          const phone = localStorage.getItem('userPhone');
+          if (!phone) {
+            statusEl.textContent = "❌ Phone number not found.";
+            return;
+          }
+
+          fetch('http://localhost:3000/send-sms', { // Change to your hosted URL in production
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phone, location })
+          })
+          .then(res => res.json())
+          .then(data => {
+            if (data.success) {
+              statusEl.textContent = '✅ Help message sent!';
+            } else {
+              statusEl.textContent = `❌ Failed: ${data.error}`;
+            }
+          })
+          .catch(err => {
+            statusEl.textContent = `❌ Network Error: ${err.message}`;
+          });
+        },
+        err => {
+          locEl.textContent = `Geolocation error: ${err.message}`;
+        }
+      );
+    }
+
+    // Joke
+    async function fetchJoke() {
+      try {
+        const resp = await fetch('https://official-joke-api.appspot.com/random_joke');
+        const data = await resp.json();
+        jokeEl.textContent = `😂 ${data.setup} — ${data.punchline}`;
+      } catch {
+        jokeEl.textContent = "Couldn't load a joke right now.";
+      }
+    }
+  </script>
+</body>
+</html>
